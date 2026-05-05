@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>PageLens</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    /* ── Reset ─────────────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Tokens ────────────────────────────────────────────────────────────── */
+    :root {
+      --bg:       #0f1117;
+      --bg2:      #1a1d27;
+      --bg3:      #22263a;
+      --border:   #2e3349;
+      --text:     #e8eaf0;
+      --muted:    #8890aa;
+      --green:    #00e58a;
+      --green2:   #00b86e;
+      --blue:     #4f8eff;
+      --red:      #ff5757;
+      --yellow:   #ffc94d;
+      --radius:   10px;
+      --font:     'Inter', system-ui, sans-serif;
+    }
+
+    /* ── Base ──────────────────────────────────────────────────────────────── */
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      width: 380px;
+      min-height: 480px;
+      overflow-x: hidden;
+    }
+
+    /* ── Shell ─────────────────────────────────────────────────────────────── */
+    .shell { display: flex; flex-direction: column; min-height: 480px; }
+
+    /* ── Topbar ────────────────────────────────────────────────────────────── */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand-icon { width: 22px; height: 22px; }
+    .brand-name { font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--green); }
+    .topbar-right { display: flex; align-items: center; gap: 6px; }
+
+    /* AI indicator dot */
+    .ai-indicator {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 10px; color: var(--muted); padding: 3px 7px;
+      background: var(--bg3); border-radius: 20px;
+      border: 1px solid var(--border);
+    }
+    .ai-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border); transition: background .3s; }
+    .ai-dot.active   { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .ai-dot.result-ai { background: var(--blue); box-shadow: 0 0 6px var(--blue); }
+
+    .tb-btn {
+      background: none; border: none; cursor: pointer; color: var(--muted);
+      padding: 5px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+      transition: color .2s, background .2s;
+    }
+    .tb-btn:hover { color: var(--text); background: var(--bg3); }
+
+    /* ── Page strip ────────────────────────────────────────────────────────── */
+    .page-strip {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+    }
+    .pg-favicon {
+      width: 24px; height: 24px; border-radius: 5px;
+      background: var(--bg3); display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; overflow: hidden; color: var(--muted);
+    }
+    .pg-favicon img { width: 16px; height: 16px; object-fit: contain; }
+    .pg-info { flex: 1; min-width: 0; }
+    .pg-title { font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pg-url   { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+    .cache-dot { font-size: 9px; color: var(--green); flex-shrink: 0; }
+
+    /* ── Views ─────────────────────────────────────────────────────────────── */
+    .view { flex: 1; display: flex; flex-direction: column; padding: 20px 16px; }
+    .view.hidden { display: none !important; }
+
+    /* ── IDLE ──────────────────────────────────────────────────────────────── */
+    #v-idle {
+      align-items: center; justify-content: center; gap: 12px;
+      text-align: center;
+    }
+    .idle-graphic {
+      position: relative; width: 72px; height: 72px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .pulse { position: absolute; border-radius: 50%; border: 1.5px solid var(--green); opacity: 0; animation: pulse-ring 2.4s ease-out infinite; }
+    .pulse-1 { width: 72px; height: 72px; animation-delay: 0s; }
+    .pulse-2 { width: 54px; height: 54px; animation-delay: .5s; }
+    .pulse-3 { width: 38px; height: 38px; animation-delay: 1s; }
+    @keyframes pulse-ring { 0%{opacity:.6;transform:scale(.85)} 100%{opacity:0;transform:scale(1.15)} }
+    .lens-core {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #00ff99, var(--green2));
+      box-shadow: 0 0 18px rgba(0,230,138,.4);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .lens-core svg { color: #000; }
+
+    .idle-title { font-size: 15px; font-weight: 700; color: var(--text); }
+    .idle-sub   { font-size: 11px; color: var(--muted); }
+
+    .cta-btn {
+      width: 100%; padding: 13px 18px;
+      background: linear-gradient(135deg, var(--green), var(--green2));
+      color: #000; font-weight: 700; font-size: 13px;
+      border: none; border-radius: var(--radius);
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: opacity .2s, transform .15s;
+      margin-top: 4px;
+    }
+    .cta-btn:hover:not(:disabled) { opacity: .9; transform: translateY(-1px); }
+    .cta-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .cta-btn.sm { width: auto; padding: 9px 16px; font-size: 12px; }
+
+    /* ── LOADING ───────────────────────────────────────────────────────────── */
+    #v-loading { align-items: center; justify-content: center; gap: 18px; }
+    .scan-wrap {
+      width: 180px; height: 90px; position: relative;
+      border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+      background: var(--bg2);
+    }
+    .scan-lines { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 6px; }
+    .scan-line {
+      height: 4px; border-radius: 4px;
+      background: var(--bg3);
+      animation: scan-pulse 1.5s ease-in-out infinite;
+    }
+    .scan-line:nth-child(1){ width: 85%; animation-delay: 0s; }
+    .scan-line:nth-child(2){ width: 60%; animation-delay: .15s; }
+    .scan-line:nth-child(3){ width: 75%; animation-delay: .3s; }
+    .scan-line:nth-child(4){ width: 50%; animation-delay: .45s; }
+    .scan-line:nth-child(5){ width: 70%; animation-delay: .6s; }
+    .scan-line:nth-child(6){ width: 40%; animation-delay: .75s; }
+    @keyframes scan-pulse { 0%,100%{opacity:.3} 50%{opacity:1;background:var(--green)} }
+    .scan-sweep {
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--green), transparent);
+      animation: sweep 1.8s ease-in-out infinite;
+    }
+    @keyframes sweep { 0%{top:0;opacity:0} 10%{opacity:1} 90%{opacity:1} 100%{top:100%;opacity:0} }
+
+    .loading-msg { font-size: 12px; color: var(--muted); text-align: center; }
+    .progress-track { width: 200px; height: 3px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+    .progress-fill  { height: 100%; background: var(--green); border-radius: 3px; transition: width .4s ease; width: 0%; }
+
+    /* ── RESULT ────────────────────────────────────────────────────────────── */
+    #v-result { gap: 10px; padding: 12px 14px; overflow-y: auto; }
+
+    .bento {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px 14px;
+    }
+    .bento-tag {
+      font-size: 9px; font-weight: 700; letter-spacing: .12em;
+      color: var(--muted); margin-bottom: 8px;
+    }
+
+    /* Headline */
+    .bento-headline {}
+    .headline-text  { font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--text); margin-bottom: 10px; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .meta-chip {
+      font-size: 10px; padding: 3px 8px; border-radius: 20px;
+      background: var(--bg3); color: var(--muted); border: 1px solid var(--border);
+    }
+    .meta-chip.chip-accent   { color: var(--blue); border-color: rgba(79,142,255,.3); background: rgba(79,142,255,.08); }
+    .meta-chip.chip-positive { color: var(--green); border-color: rgba(0,229,138,.3); background: rgba(0,229,138,.08); }
+    .meta-chip.chip-negative { color: var(--red);   border-color: rgba(255,87,87,.3);  background: rgba(255,87,87,.08); }
+    .meta-chip.chip-mixed    { color: var(--yellow);border-color: rgba(255,201,77,.3); background: rgba(255,201,77,.08); }
+    .meta-chip.chip-neutral  { color: var(--muted); }
+
+    /* Bullets */
+    .bullets { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    .bullets li {
+      font-size: 12px; line-height: 1.55; color: var(--text);
+      padding-left: 14px; position: relative;
+      animation: fadeUp .35s ease both;
+    }
+    .bullets li::before { content: "▸"; position: absolute; left: 0; color: var(--green); font-size: 10px; top: 2px; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+
+    /* Insights */
+    .insights-grid { display: flex; flex-direction: column; gap: 8px; }
+    .insight-card {
+      display: flex; gap: 10px; align-items: flex-start;
+      padding: 8px 10px; background: var(--bg3); border-radius: 8px;
+      animation: fadeUp .35s ease both;
+    }
+    .i-icon  { font-size: 15px; flex-shrink: 0; margin-top: 1px; }
+    .i-body  { display: flex; flex-direction: column; gap: 2px; }
+    .i-label { font-size: 10px; font-weight: 700; color: var(--green); letter-spacing: .04em; text-transform: uppercase; }
+    .i-text  { font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+    /* Actions */
+    .result-actions { display: flex; gap: 6px; margin-top: 2px; }
+    .act-btn {
+      flex: 1; padding: 9px 10px; border-radius: 8px;
+      font-size: 11px; font-weight: 600; cursor: pointer;
+      background: var(--bg3); color: var(--text);
+      border: 1px solid var(--border);
+      transition: background .15s, color .15s;
+    }
+    .act-btn:hover { background: var(--bg2); color: var(--green); border-color: var(--green); }
+    .act-btn.ghost { background: none; border-color: transparent; color: var(--muted); }
+    .act-btn.ghost:hover { color: var(--red); }
+    .act-btn.hl-active { color: var(--green); border-color: var(--green); }
+
+    /* ── ERROR ─────────────────────────────────────────────────────────────── */
+    #v-error { align-items: center; justify-content: center; gap: 14px; text-align: center; }
+    .err-icon { font-size: 32px; }
+    .err-title { font-size: 14px; font-weight: 700; color: var(--red); }
+    .err-msg   { font-size: 12px; color: var(--muted); max-width: 280px; line-height: 1.5; }
+
+    /* ── SETTINGS ──────────────────────────────────────────────────────────── */
+    #v-settings { gap: 0; padding: 0; }
+    .settings-header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 14px; border-bottom: 1px solid var(--border);
+    }
+    .settings-title { font-size: 13px; font-weight: 700; color: var(--text); }
+    .settings-body { padding: 14px; display: flex; flex-direction: column; gap: 18px; overflow-y: auto; }
+
+    .field-group { display: flex; flex-direction: column; gap: 6px; }
+    .field-label { font-size: 11px; font-weight: 700; color: var(--text); letter-spacing: .03em; }
+    .field-hint  { font-size: 10px; color: var(--muted); line-height: 1.5; }
+    .field-hint a { color: var(--green); text-decoration: none; }
+    .field-hint a:hover { text-decoration: underline; }
+    .field-hint.hidden { display: none; }
+
+    .key-row { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
+    .key-input {
+      flex: 1; padding: 8px 11px; border-radius: 8px;
+      background: var(--bg3); border: 1px solid var(--border); color: var(--text);
+      font-size: 12px; font-family: monospace; outline: none;
+    }
+    .key-input:focus { border-color: var(--green); }
+    .key-actions { display: flex; gap: 6px; margin-top: 4px; }
+    .key-status  { font-size: 10px; min-height: 14px; }
+    .key-status.ok  { color: var(--green); }
+    .key-status.err { color: var(--red); }
+
+    .divider { height: 1px; background: var(--border); }
+
+    .settings-footer {
+      margin-top: auto; padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      font-size: 10px; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .settings-footer a { color: var(--green); text-decoration: none; }
+  </style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ── Topbar ─────────────────────────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-icon" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="10" stroke="var(--green)" stroke-width="1.5"/>
+        <circle cx="12" cy="12" r="4"  fill="var(--green)"/>
+        <line x1="12" y1="2"  x2="12" y2="6"  stroke="var(--green)" stroke-width="1.5"/>
+        <line x1="12" y1="18" x2="12" y2="22" stroke="var(--green)" stroke-width="1.5"/>
+        <line x1="2"  y1="12" x2="6"  y2="12" stroke="var(--green)" stroke-width="1.5"/>
+        <line x1="18" y1="12" x2="22" y2="12" stroke="var(--green)" stroke-width="1.5"/>
+      </svg>
+      <span class="brand-name">PAGELENS</span>
+    </div>
+    <div class="topbar-right">
+      <div class="ai-indicator">
+        <div id="ai-dot" class="ai-dot"></div>
+        <span>AI</span>
+      </div>
+      <button id="settings-btn" class="tb-btn" title="Settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Page strip ─────────────────────────────────────────────────────────── -->
+  <div class="page-strip">
+    <div id="page-favicon" class="pg-favicon">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/>
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+      </svg>
+    </div>
+    <div class="pg-info">
+      <p id="page-title" class="pg-title">—</p>
+      <p id="page-url"   class="pg-url">—</p>
+    </div>
+    <span id="cache-dot" class="cache-dot hidden" title="Cached">●</span>
+  </div>
+
+  <!-- ════════════════════════ VIEWS ═════════════════════════════════════════ -->
+
+  <!-- IDLE -->
+  <div id="v-idle" class="view active">
+    <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center;">
+      <div class="idle-graphic">
+        <div class="pulse pulse-1"></div>
+        <div class="pulse pulse-2"></div>
+        <div class="pulse pulse-3"></div>
+        <div class="lens-core">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+        </div>
+      </div>
+      <div>
+        <p class="idle-title">AI Page Summarizer</p>
+        <p class="idle-sub" style="margin-top:4px;">Works instantly · No key needed · Add Gemini key for AI mode</p>
+      </div>
+      <button id="summarize-btn" class="cta-btn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        Analyse This Page
+      </button>
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div id="v-loading" class="view hidden">
+    <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px;">
+      <div class="scan-wrap">
+        <div class="scan-lines">
+          <div class="scan-line"></div><div class="scan-line"></div>
+          <div class="scan-line"></div><div class="scan-line"></div>
+          <div class="scan-line"></div><div class="scan-line"></div>
+        </div>
+        <div class="scan-sweep"></div>
+      </div>
+      <p id="loading-msg" class="loading-msg">Fetching page content…</p>
+      <div class="progress-track"><div id="progress-bar" class="progress-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="v-result" class="view hidden">
+
+    <div class="bento bento-headline">
+      <div class="bento-tag">SUMMARY</div>
+      <h2 id="result-headline" class="headline-text"></h2>
+      <div class="meta-row">
+        <span id="r-readtime"  class="meta-chip"></span>
+        <span id="r-words"     class="meta-chip"></span>
+        <span id="r-type"      class="meta-chip chip-accent"></span>
+        <span id="r-sentiment" class="meta-chip"></span>
+      </div>
+    </div>
+
+    <div class="bento">
+      <div class="bento-tag">KEY POINTS</div>
+      <ul id="bullet-list" class="bullets"></ul>
+    </div>
+
+    <div class="bento">
+      <div class="bento-tag">INSIGHTS</div>
+      <div id="insights-grid" class="insights-grid"></div>
+    </div>
+
+    <div class="result-actions">
+      <button id="copy-btn"      class="act-btn">Copy</button>
+      <button id="highlight-btn" class="act-btn">Highlight</button>
+      <button id="new-btn"       class="act-btn ghost"> New</button>
+    </div>
+
+  </div>
+
+  <!-- ERROR -->
+  <div id="v-error" class="view hidden">
+    <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center;">
+      <div class="err-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+      </div>
+      <p class="err-title">Something went wrong</p>
+      <p id="err-msg" class="err-msg"></p>
+      <button id="retry-btn" class="cta-btn" style="margin-top:6px;">Try Again</button>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="v-settings" class="view hidden">
+    <div class="settings-header">
+      <button id="back-btn" class="tb-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <span class="settings-title">Settings</span>
+    </div>
+
+    <div class="settings-body">
+
+      <!-- Gemini key -->
+      <div class="field-group">
+        <label class="field-label">Gemini API Key</label>
+        <p class="field-hint">
+          Optional but recommended. Enables full AI summaries using Google Gemini (free tier available).<br/>
+          <a href="https://aistudio.google.com/app/apikey" target="_blank">Get a free key at Google AI Studio </a>
+        </p>
+        <p id="key-hint" class="field-hint" style="color:var(--yellow);margin-top:4px;">
+          ⚡ Without a key, the extension uses smart extractive mode — still useful, just not AI-generated.
+        </p>
+        <div class="key-row">
+          <input id="key-input" class="key-input" type="password" placeholder="AIza…" spellcheck="false" autocomplete="off"/>
+          <button id="eye-btn" class="tb-btn" title="Show/hide">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+        <div class="key-actions">
+          <button id="save-btn"   class="cta-btn sm">Save Key</button>
+          <button id="remove-btn" class="act-btn ghost" style="flex:none;padding:8px 14px;">Remove</button>
+        </div>
+        <p id="key-status" class="key-status"></p>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Cache -->
+      <div class="field-group">
+        <label class="field-label">Cache</label>
+        <p class="field-hint">Summaries are cached for 1 hour. Clear if a page looks outdated.</p>
+        <button id="clear-cache-btn" class="act-btn" style="width:auto;align-self:flex-start;padding:8px 14px;">Clear Cache</button>
+      </div>
+
+    </div>
+
+    <div class="settings-footer">
+      <span>PageLens v3 · Jina + Gemini</span>
+      <a href="https://aistudio.google.com/app/apikey" target="_blank">Get free API key</a>
+    </div>
+  </div>
+
+</div>
+<script src="src/popup.js"></script>
+</body>
+</html>
